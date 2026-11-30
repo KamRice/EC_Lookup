@@ -5,7 +5,6 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-
 def _require(name: str) -> str:
     value = os.getenv(name)
     if not value:
@@ -25,12 +24,13 @@ class Settings:
     auth_url: str = "https://auth.accela.com/oauth2/token"
     api_base: str = "https://apis.accela.com/v4"
 
-    # What counts as a Final Elevation Certificate (compared lowercase)
+    # Document Category name to identify actual EC Document (compared lowercase)
     ec_category: str = "final elevation certificate"
-    # Set to "" to skip the group check until you've confirmed its format
+    # Filter by doc group to ensure we only look at BLD_DOC document group.
     ec_group: str = "BLD"
 
     # Record types that can carry certificates
+    # HAVE TO EXPAND THIS FILTER TO INCLUDE ALL APPROPRIATE APP TYPES, Currently only has Acc. Str. and Residential for testing.
     record_types: tuple = (
         "Building/Accessory Structure/NA/NA",
         "Building/Residential/NA/NA",

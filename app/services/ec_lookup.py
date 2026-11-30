@@ -12,27 +12,43 @@ def is_final_ec(doc: dict) -> bool:
 
     if category != settings.ec_category:
         return False
-    else:
-        '''
-        print("|---MATCHING CATEGORY---|")
-        print("Category: ", category, " : ", settings.ec_category)
-        '''
     return True
+
+def order_documents_by_date(listOfDocuments: list) -> list:
+    
+    n = len(listOfDocuments)
+
+    for i in range(n - 1):
+        print(f"|---- {i} ----|")
+        print(listOfDocuments)
+        print(f"compare |{listOfDocuments[i]["uploaded"]} : {listOfDocuments[i + 1]["uploaded"]}")
+        if (listOfDocuments[i]["uploaded"] > listOfDocuments[i + 1]["uploaded"]):
+            #swap
+            print(f"Swapping {listOfDocuments[i]["uploaded"]} ahead of {listOfDocuments[i + 1]["uploaded"]}")
+            temp = listOfDocuments[i]["uploaded"]
+            listOfDocuments[i] = listOfDocuments[i + 1]
+            listOfDocuments[i + 1] = temp
+        
+    #print(f"{listOfDocuments[0]["uploaded"]} < {listOfDocuments[1]["uploaded"]} : {listOfDocuments[0]["uploaded"] < listOfDocuments[1]["uploaded"]}")
 
 
 def find_elevation_certificates(parcel_number: str) -> list:
     parcel = normalize_parcel(parcel_number)
     records = get_parcel_records(parcel, settings.record_types)
 
-    found = []
+    foundDocuments = []
     for rec in records:
         for doc in get_record_documents(rec["id"]):
             if is_final_ec(doc):
-                found.append({
+                foundDocuments.append({
                     "recordId": rec["id"],
                     "permit": rec.get("customId"),
                     "documentId": doc.get("id"),
                     "fileName": doc.get("fileName"),
                     "uploaded": doc.get("uploadedDate"),
+                    "downloadLink": f"/documents/{str(doc.get('id'))}/download"
                 })
-    return found
+    order_documents_by_date(foundDocuments)
+
+
+    return foundDocuments
