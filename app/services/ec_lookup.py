@@ -14,23 +14,6 @@ def is_final_ec(doc: dict) -> bool:
         return False
     return True
 
-def order_documents_by_date(listOfDocuments: list) -> list:
-    
-    n = len(listOfDocuments)
-
-    for i in range(n - 1):
-        print(f"|---- {i} ----|")
-        print(listOfDocuments)
-        print(f"compare |{listOfDocuments[i]["uploaded"]} : {listOfDocuments[i + 1]["uploaded"]}")
-        if (listOfDocuments[i]["uploaded"] > listOfDocuments[i + 1]["uploaded"]):
-            #swap
-            print(f"Swapping {listOfDocuments[i]["uploaded"]} ahead of {listOfDocuments[i + 1]["uploaded"]}")
-            temp = listOfDocuments[i]["uploaded"]
-            listOfDocuments[i] = listOfDocuments[i + 1]
-            listOfDocuments[i + 1] = temp
-        
-    #print(f"{listOfDocuments[0]["uploaded"]} < {listOfDocuments[1]["uploaded"]} : {listOfDocuments[0]["uploaded"] < listOfDocuments[1]["uploaded"]}")
-
 
 def find_elevation_certificates(parcel_number: str) -> list:
     parcel = normalize_parcel(parcel_number)
@@ -46,9 +29,11 @@ def find_elevation_certificates(parcel_number: str) -> list:
                     "documentId": doc.get("id"),
                     "fileName": doc.get("fileName"),
                     "uploaded": doc.get("uploadedDate"),
-                    "downloadLink": f"/documents/{str(doc.get('id'))}/download"
+                    "downloadLink": f"/documents/{str(doc.get('id'))}/download",
+                    "fileType": doc.get("type")
                 })
-    order_documents_by_date(foundDocuments)
 
+    # sort by upload date.
+    documents_sorted_by_upload_date = sorted(foundDocuments, key=lambda x: x["uploaded"])
 
-    return foundDocuments
+    return documents_sorted_by_upload_date[::-1]

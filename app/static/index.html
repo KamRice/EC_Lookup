@@ -5,18 +5,59 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>Final Elevation Certificate Lookup</title>
         <style>
-        body { font-family: system-ui, sans-serif; max-width: 650px; margin: 3rem auto; padding: 0 1rem; line-height: 1.5; }
-        h1 {text-align: center;}
-        h2 {text-align: center;}
+        body {
+            font-family: system-ui, sans-serif;
+            max-width: 650px;
+            margin: 3rem auto;
+            padding: 0 1rem;
+            line-height: 1.5;
+            background-color: #46474e;
+            color: #f0f2f5;
+            background-image: url('/static/images/MCLogoNonOpaque.png');
+            background-repeat: no-repeat;
+            background-position: center 1.5rem;
+            background-attachment: scroll;
+            background-size: 220px;
+        }
+        h1 { 
+            text-align: center; 
+            color: #ffffff; 
+            text-shadow: 0 2px 6px rgba(0, 0, 0, 0.75);
+        }
+        h2 { 
+            text-align: center; 
+            color: #ffffff; 
+            text-shadow: 0 2px 6px rgba(0, 0, 0, 0.75);
+        }
         .search-box { display: flex; gap: 0.5rem; margin-bottom: 1.5rem; }
-        input { flex: 1; padding: 0.6rem; font-size: 1rem; border: 1px solid #ccc; border-radius: 4px; }
-        button { padding: 0.6rem 1.2rem; font-size: 1rem; cursor: pointer; background: #0056b3; color: white; border: none; border-radius: 4px; }
-        button:disabled { background: #999; }
-        .doc-item { display: flex; justify-content: space-between; align-items: center; padding: 0.75rem; border: 1px solid #e0e0e0; border-radius: 4px; margin-bottom: 0.5rem; }
+        input {
+            flex: 1;
+            padding: 0.6rem;
+            font-size: 1rem;
+            border: 1px solid #555863;
+            border-radius: 4px;
+            background: rgba(40, 42, 48, 0.9);
+            color: #ffffff;
+        }
+        input::placeholder { color: #9ea3b0; }
+        button { padding: 0.6rem 1.2rem; font-size: 1rem; cursor: pointer; background: #1e70d6; color: white; border: none; border-radius: 4px; }
+        button:disabled { background: #666a75; }
+        .doc-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.75rem;
+            border: 1px solid #4e515c;
+            border-radius: 4px;
+            margin-bottom: 0.5rem;
+            background: rgba(40, 42, 48, 0.9);
+            color: #f0f2f5;
+        }
         .download-btn { text-decoration: none; background: #28a745; color: white; padding: 0.4rem 0.8rem; border-radius: 4px; font-size: 0.9rem; }
-        .error { color: #b00020; }
-    </style>
+        .error { color: #ff6b7a; }
+        </style>
     </head>
+
     <body>
         <h1>Manatee County</h1>
         <h2>Elevation Certificate Lookup</h2>
@@ -42,8 +83,16 @@
             if (!parcelId) return;
 
             submitBtn.disabled = true;
-            statusDiv.innerHTML = 'Searching Accela records...';
+            submitBtn.textContent = 'Searching';
+            statusDiv.innerHTML = 'Searching Accela records';
             resultsDiv.innerHTML = '';
+
+            let dots = 0;
+
+            const loadingInterval = setInterval(() => {
+            dots = (dots + 1) % 4; // Cycles 0, 1, 2, 3
+            statusDiv.innerHTML= 'Searching Accela records' + '.'.repeat(dots);
+            }, 40);
 
             try {
                 const response = await fetch('/api/certificates?parcel=' + encodeURIComponent(parcelId));
@@ -71,13 +120,16 @@
                             <small>Permit: ${cert.permit || 'N/A'} | Uploaded: ${cert.uploaded || 'N/A'}</small>
                         </div>
                         <a href="${cert.downloadUrl}">Download</a>
-                    `;
+                    <div class="row">----------------------------------------------------</div>`
+                    ;
                     resultsDiv.appendChild(row);
                 });
 
             } catch (err) {
                 statusDiv.innerHTML = `<p class="error">${err.message}</p>`;
             } finally {
+                clearInterval(loadingInterval);
+                submitBtn.textContent = "Search";
                 submitBtn.disabled = false;
             }
         });
