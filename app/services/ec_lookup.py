@@ -1,5 +1,5 @@
 from app.config import settings
-from app.services.accela_client import get_parcel_records, get_record_documents
+from app.services.accela_client import get_parcel_records, get_record_documents, post_search_parcel_records
 
 
 def normalize_parcel(parcel_number: str) -> str:
@@ -18,6 +18,8 @@ def is_final_ec(doc: dict) -> bool:
 def find_elevation_certificates(parcel_number: str) -> list:
     parcel = normalize_parcel(parcel_number)
     records = get_parcel_records(parcel, settings.record_types)
+
+    print(post_search_parcel_records("5131017090000-0059599446", settings.record_types))
 
     foundDocuments = []
     for rec in records:

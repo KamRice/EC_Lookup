@@ -90,9 +90,9 @@
             let dots = 0;
 
             const loadingInterval = setInterval(() => {
-            dots = (dots + 1) % 4; // Cycles 0, 1, 2, 3
+            dots = (dots + 1) % 4;
             statusDiv.innerHTML= 'Searching Accela records' + '.'.repeat(dots);
-            }, 40);
+            }, 100);
 
             try {
                 const response = await fetch('/api/certificates?parcel=' + encodeURIComponent(parcelId));

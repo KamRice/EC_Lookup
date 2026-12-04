@@ -2,6 +2,7 @@ from urllib.parse import quote
 from dataclasses import dataclass
 
 import httpx
+import datetime  # using for testing can be removed along with _ts function
 
 from app.config import settings
 from app.services.accela_auth import get_token
@@ -11,6 +12,10 @@ from app.services.accela_auth import get_token
 class DownloadedDocument:
     content: bytes
     content_type: str
+
+
+def _ts(stampTitle: str):
+    print(f"{stampTitle}: {datetime.datetime.now().isoformat(timespec="seconds")}")
 
 
 def _headers(force_refresh: bool = False) -> dict:
@@ -33,19 +38,6 @@ def _request(path: str, params: dict | None = None) -> httpx.Response:
     return resp
 
 
-""" def _get(path: str, params: dict | None = None) -> dict:
-    url = f"{settings.api_base}{path}"
-    with httpx.Client(timeout=30) as client:
-        resp = client.get(url, headers=_headers(), params=params)
-        if resp.status_code == 401:  # token rejected: refresh once and retry
-            resp = client.get(url, headers=_headers(
-                force_refresh=True), params=params)
-    if resp.status_code != 200:
-        raise RuntimeError(
-            f"GET {path} failed ({resp.status_code}): {resp.text}")
-    return resp.json() """
-
-
 def _get(path: str, params: dict | None = None) -> dict:
     return _request(path, params).json()
 
@@ -61,28 +53,98 @@ def _get_all(path: str, params: dict | None = None, page_size: int = 100) -> lis
         params.update({"limit": page_size, "offset": offset})
         page = _get(path, params).get("result", [])
         results.extend(page)
+        # print(f"results length: {len(results)}")
         if len(page) < page_size:
             return results
         offset += page_size
 
 
+def _post(path: str, payload: dict, params: dict | None = None) -> dict:
+    url = f"{settings.api_base}{path}"
+    with httpx.Client(timeout=30) as client:
+        resp = client.post(url, headers=_headers(), params=params, json=payload)
+        if resp.status_code == 401:
+            resp = client.post(
+                url,
+                headers=_headers(force_refresh=True),
+                params=params,
+                json=payload,
+            )
+    if resp.status_code != 200:
+        raise RuntimeError(f"POST {path} failed ({resp.status_code}): {resp.text}")
+    return resp.json()
+
+
+def _post_all(path: str, payload: dict, params: dict | None = None, page_size: int = 100) -> list:
+    _ts("_post_all")
+    params = dict(params or {})
+    results, offset = [], 0
+    while True:
+        params.update({"limit": page_size, "offset": offset})
+        page = _post(path, payload, params=params).get("result", [])
+        first_id = page[0].get("customId") or page[0].get("id") if page else None
+        print(f"offset={offset} count={len(page)} first={first_id}", flush=True)
+        results.extend(page)
+        if len(page) < page_size:
+            return results
+        offset += page_size
+
+
+"""     while True:
+        params.update({"limit": page_size, "offset": offset})
+        page = _post(path, payload, params=params).get("result", [])
+        results.extend(page)
+        if len(page) < page_size:
+            return results
+        offset += page_size """
+
+
 def get_parcel_records(parcel_number: str, types: tuple) -> list:
+
     params = {
         "types": ",".join(types),
         "fields": "openedDate,customId,updateDate,name,id,type",
     }
+
     path = f"/parcels/{quote(parcel_number, safe='')}/records"
     return _get_all(path, params)
 
 
 def get_record_documents(record_id: str) -> list:
+    # print(f"get_record_documents({record_id})")
     return _get_all(f"/records/{quote(record_id, safe='')}/documents")
 
 
 def get_document_download(document_id) -> DownloadedDocument:
+    # print(f"get_document_download({document_id})")
     resp = _request(f"/documents/{quote(str(document_id), safe='')}/download")
     return DownloadedDocument(
         content=resp.content,
         content_type=resp.headers.get(
             "content-type", "application/octet-stream"),
     )
+
+
+def post_search_parcel_records(
+    parcel_number: str,
+    types: tuple,
+    page_size: int = 100,
+) -> list:
+    _ts("post_search_parcel_records")
+    params = {
+        "types": ",".join(types),
+        "fields": "openedDate,customId,updateDate,name,id,type",
+    }
+    payload = {
+        "module": "Building",
+        "openedDateFrom": "2020-11-01 00:00:00",
+        "parcels": [
+            {"parcelNumber": parcel_number}
+        ],
+        "type": {
+            "value": "Building/Accessory Structure/NA/NA"
+        }
+
+    }
+
+    return _post_all("/search/records", payload=payload, params=params, page_size=page_size)

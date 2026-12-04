@@ -116,5 +116,5 @@ def download_document(token: str) -> Response:
         "Content-Disposition": f'attachment; filename="{meta["file_name"]}"'
     }
 
-    print(doc.content_type)
+    
     return Response(content=doc.content, media_type=doc.content_type, headers=headers)
