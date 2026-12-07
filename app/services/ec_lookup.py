@@ -1,9 +1,18 @@
 from app.config import settings
+import datetime  # using for testing can be removed along with _ts function
+import json  # using for console debugging, file not dependent on this library can be removed after testing.
 from app.services.accela_client import get_parcel_records, get_record_documents, post_search_parcel_records
+
+# Debgguin function Timestamp
+
+
+def _ts(stampTitle: str):
+    timestampOn = False
+    if timestampOn:
+        print(f"{stampTitle} @ {datetime.datetime.now().isoformat(timespec="seconds")}")
 
 
 def normalize_parcel(parcel_number: str) -> str:
-    # Placeholder: adjust once you know how GIS formats parcel IDs
     return parcel_number.strip()
 
 
@@ -17,9 +26,9 @@ def is_final_ec(doc: dict) -> bool:
 
 def find_elevation_certificates(parcel_number: str) -> list:
     parcel = normalize_parcel(parcel_number)
-    records = get_parcel_records(parcel, settings.record_types)
-
-    print(post_search_parcel_records("5131017090000-0059599446", settings.record_types))
+    _ts(f"find_elevation_certificate() with parcel: {parcel}")
+    # records = get_parcel_records(parcel, settings.record_types)
+    records = post_search_parcel_records(parcel, settings.record_types)
 
     foundDocuments = []
     for rec in records:

@@ -34,6 +34,7 @@ class Settings:
     record_types: tuple = (
         "Building/Accessory Structure/NA/NA",
         "Building/Residential/NA/NA",
+        "Building/Commercial/NA/NA"
     )
 
 

@@ -1,0 +1,11 @@
+import json
+import httpx
+
+path = "https://www.mymanatee.org/giscomm/rest/services/commonoperational/parcellines/FeatureServer/0/query?where=PARCEL_ID%3D%27513101709%27&fullText=&objectIds=&time=&geometry=&geometryType=esriGeometryEnvelope&inSR=&defaultSR=&spatialRel=esriSpatialRelIntersects&distance=&units=esriSRUnit_Foot&relationParam=&outFields=&returnGeometry=true&maxAllowableOffset=&geometryPrecision=&outSR=&havingClause=&gdbVersion=&historicMoment=&returnDistinctValues=false&returnIdsOnly=false&returnCountOnly=false&returnExtentOnly=false&orderByFields=&groupByFieldsForStatistics=&outStatistics=&returnZ=false&returnM=false&multipatchOption=xyFootprint&resultOffset=&resultRecordCount=&returnTrueCurves=false&returnExceededLimitFeatures=false&quantizationParameters=&returnCentroid=false&returnEnvelope=false&timeReferenceUnknownClient=false&maxRecordCountFactor=&sqlFormat=none&resultType=&featureEncoding=esriDefault&datumTransformation=&cacheHint=false&f=pjson"
+
+response = httpx.get(path)
+
+print(f"Reponse Code: {response.status_code}")
+print(" ")
+#print(response.json())
+print(json.dumps(response.json(), indent=2))
