@@ -1,8 +1,10 @@
 import re
+import asyncio
 import time
 import uuid
+import json
 from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.services.accela_client import DownloadedDocument, get_document_download
@@ -11,7 +13,7 @@ from app.services.ec_lookup import find_elevation_certificates
 app = FastAPI(title="Elevation Certificate Lookup")
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 
-# Maps opaque download token -> {"document_id": str, "file_name": str, "expires_at": float}
+
 _DOWNLOAD_TOKENS: dict[str, dict] = {}
 _TOKEN_TTL_SECONDS = 900  # 15 minutes
 
@@ -63,39 +65,84 @@ def serve_index() -> FileResponse:
 
 
 @app.get("/api/certificates")
-def get_certificates(parcel: str = Query(..., min_length=1)) -> dict:
+async def get_certificates(parcel: str = Query(..., min_length=1)):
     _prune_expired_tokens()
-    try:
-        certs = find_elevation_certificates(parcel)
-    except Exception as exc:
-        raise HTTPException(
-            status_code=502, detail=f"Accela lookup failed: {exc}") from exc
+    queue: asyncio.Queue = asyncio.Queue()
+    loop = asyncio.get_running_loop()
+    records_examined = 0
 
-    now = time.time()
-    safe_certs = []
+    # 1. Callback triggered inside accela_client.py on each get_record_documents() call
+    def handle_progress(record_id: str):
+        nonlocal records_examined
+        records_examined += 1
 
-    for item in certs:
-        doc_id = item.get("documentId")
-        if not doc_id:
-            continue
-
-        token = str(uuid.uuid4())
-        filename = f"{_safe_filename(item.get("fileName"), item.get("fileType"))}"
-        _DOWNLOAD_TOKENS[token] = {
-            "document_id": str(doc_id),
-            "file_name": filename,
-            "expires_at": now + _TOKEN_TTL_SECONDS,
-        }
-
-        safe_certs.append({
-            "recordId": item.get("recordId"),
-            "permit": item.get("permit"),
-            "fileName": filename,
-            "uploaded": item.get("uploaded"),
-            "fileType": item.get("fileType"),
-            "downloadUrl": f"/api/download/{token}",
+        progress_msg = json.dumps({
+            "type": "progress",
+            "count": records_examined,
         })
-    return {"parcel": parcel.strip(), "results": safe_certs}
+        loop.call_soon_threadsafe(queue.put_nowait, progress_msg)
+
+    # 2. Background worker running your existing lookup + token logic
+    async def run_lookup():
+        try:
+            # Run synchronous Accela calls in a thread so the stream stays live
+            certs = await asyncio.to_thread(
+                find_elevation_certificates, parcel, on_progress=handle_progress
+            )
+
+            now = time.time()
+            safe_certs = []
+
+            for item in certs:
+                doc_id = item.get("documentId")
+                if not doc_id:
+                    continue
+
+                token = str(uuid.uuid4())
+                filename = f"{_safe_filename(item.get('fileName'), item.get('fileType'))}"
+                _DOWNLOAD_TOKENS[token] = {
+                    "document_id": str(doc_id),
+                    "file_name": filename,
+                    "expires_at": now + _TOKEN_TTL_SECONDS,
+                }
+
+                safe_certs.append({
+                    "recordId": item.get("recordId"),
+                    "permit": item.get("permit"),
+                    "fileName": filename,
+                    "uploaded": item.get("uploaded"),
+                    "fileType": item.get("fileType"),
+                    "downloadUrl": f"/api/download/{token}",
+                })
+
+            # Send your exact original payload inside a "complete" message
+            complete_msg = json.dumps({
+                "type": "complete",
+                "count": records_examined,
+                "payload": {"parcel": parcel.strip(), "results": safe_certs}
+            })
+            await queue.put(complete_msg)
+
+        except Exception as exc:
+            error_msg = json.dumps({
+                "type": "error",
+                "detail": f"Accela lookup failed: {exc}"
+            })
+            await queue.put(error_msg)
+        finally:
+            await queue.put(None)  # Tells the stream to close
+
+    # 3. Stream events to the browser as they enter the queue
+    async def event_generator():
+        task = asyncio.create_task(run_lookup())
+        while True:
+            msg = await queue.get()
+            if msg is None:
+                break
+            yield f"data: {msg}\n\n"
+        await task
+
+    return StreamingResponse(event_generator(), media_type="text/event-stream")
 
 
 @app.get("/api/download/{token}")
@@ -116,5 +163,4 @@ def download_document(token: str) -> Response:
         "Content-Disposition": f'attachment; filename="{meta["file_name"]}"'
     }
 
-    
     return Response(content=doc.content, media_type=doc.content_type, headers=headers)

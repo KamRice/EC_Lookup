@@ -60,6 +60,7 @@
 
     <body>
         <h1>Manatee County</h1>
+        <!--<h4>513101709</h4>-->
         <h2>Elevation Certificate Lookup</h2>
         <form id="search-form" class="search-box">
             <input type="text" id="parcel-input"
@@ -77,7 +78,7 @@
         const resultsDiv = document.getElementById('results');
         const submitBtn = document.getElementById('submit-btn');
 
-        form.addEventListener('submit', async (e) => {
+       form.addEventListener('submit', (e) => {
             e.preventDefault();
             const parcelId = input.value.trim();
             if (!parcelId) return;
@@ -88,50 +89,82 @@
             resultsDiv.innerHTML = '';
 
             let dots = 0;
+            let examinedCount = 0;
 
             const loadingInterval = setInterval(() => {
-            dots = (dots + 1) % 4;
-            statusDiv.innerHTML= 'Searching Accela records' + '.'.repeat(dots);
+                dots = (dots + 1) % 4;
+                //const countText = examinedCount > 0 ? ` (${examinedCount} records examined)` : '';
+                if (examinedCount <= 0){
+                    statusDiv.innerHTML = `Searching Accela records` + '.'.repeat(dots)
+                } else {
+                    statusDiv.innerHTML = `Searching ${examinedCount} Accela records` + '.'.repeat(dots);
+                }
             }, 100);
 
-            try {
-                const response = await fetch('/api/certificates?parcel=' + encodeURIComponent(parcelId));
-                const data = await response.json();
-
-                if (!response.ok) {
-                    throw new Error(data.detail || 'Search failed');
-                }
-
-                statusDiv.innerHTML = '';
-
-                const certs = Array.isArray(data.results) ? data.results : [];
-
-                if (certs.length === 0) {
-                    resultsDiv.innerHTML = '<p>No Final Elevation Certificates found for this parcel.</p>';
-                    return;
-                }
-
-                certs.forEach(cert => {
-                    const row = document.createElement('div');
-                    row.className = 'row';
-                    row.innerHTML = `
-                        <div>
-                            <strong>${cert.fileName || 'Elevation Certificate'}</strong><br>
-                            <small>Permit: ${cert.permit || 'N/A'} | Uploaded: ${cert.uploaded || 'N/A'}</small>
-                        </div>
-                        <a href="${cert.downloadUrl}">Download</a>
-                    <div class="row">----------------------------------------------------</div>`
-                    ;
-                    resultsDiv.appendChild(row);
-                });
-
-            } catch (err) {
-                statusDiv.innerHTML = `<p class="error">${err.message}</p>`;
-            } finally {
+            const cleanup = () => {
                 clearInterval(loadingInterval);
                 submitBtn.textContent = "Search";
                 submitBtn.disabled = false;
-            }
+            };
+
+            const eventSource = new EventSource('/api/certificates?parcel=' + encodeURIComponent(parcelId));
+
+            eventSource.onmessage = (event) => {
+                const msg = JSON.parse(event.data);
+
+                if (msg.type === 'progress') {
+                    examinedCount = msg.count;
+                    statusDiv.innerHTML = `Searching ${examinedCount} Accela records${'.'.repeat(dots)}`;
+                } 
+                else if (msg.type === 'complete') {
+                    eventSource.close();
+                    cleanup();
+                    statusDiv.innerHTML = '';
+
+                    const data = msg.payload;
+                    const certs = Array.isArray(data.results) ? data.results : [];
+
+                    if (certs.length === 0) {
+                        resultsDiv.innerHTML = '<p>No Final Elevation Certificates found for this parcel.</p>';
+                        return;
+                    }
+
+                    const resultsSummary = document.createElement('div');
+                    resultsSummary.className = 'resultsSummary';
+                    resultsSummary.style.textAlign = 'center';
+                    resultsSummary.innerHTML = `
+                        <div>
+                            <strong>${examinedCount} records searched - ${certs.length} results found.</strong><br>
+                        </div>`;
+
+                    resultsDiv.appendChild(resultsSummary);
+
+                    certs.forEach(cert => {
+                        const row = document.createElement('div');
+                        row.className = 'row';
+                        row.innerHTML = `
+                            <div>
+                                <strong>${cert.fileName || 'Elevation Certificate'}</strong><br>
+                                <small>Permit: ${cert.permit || 'N/A'} | Uploaded: ${cert.uploaded || 'N/A'}</small>
+                            </div>
+                            <a href="${cert.downloadUrl}">Download</a>
+                        <div class="row">----------------------------------------------------</div>`
+                        ;
+                        resultsDiv.appendChild(row);
+                    });
+                } 
+                else if (msg.type === 'error') {
+                    eventSource.close();
+                    cleanup();
+                    statusDiv.innerHTML = `<p class="error">${msg.detail || 'Search failed'}</p>`;
+                }
+            };
+
+            eventSource.onerror = () => {
+                eventSource.close();
+                cleanup();
+                statusDiv.innerHTML = `<p class="error">Connection lost while searching Accela records.</p>`;
+            };
         });
     </script>
     </body>

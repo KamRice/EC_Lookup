@@ -1,4 +1,5 @@
 from app.config import settings
+from typing import Callable, Optional
 import datetime  # using for testing can be removed along with _ts function
 import json  # using for console debugging, file not dependent on this library can be removed after testing.
 from app.services.accela_client import get_parcel_records, get_record_documents, post_search_parcel_records
@@ -24,15 +25,14 @@ def is_final_ec(doc: dict) -> bool:
     return True
 
 
-def find_elevation_certificates(parcel_number: str) -> list:
+def find_elevation_certificates(parcel_number: str, on_progress: Optional[Callable[[str], None]] = None) -> list:
     parcel = normalize_parcel(parcel_number)
     _ts(f"find_elevation_certificate() with parcel: {parcel}")
-    # records = get_parcel_records(parcel, settings.record_types)
     records = post_search_parcel_records(parcel, settings.record_types)
 
     foundDocuments = []
     for rec in records:
-        for doc in get_record_documents(rec["id"]):
+        for doc in get_record_documents(rec["id"],  on_progress=on_progress):
             if is_final_ec(doc):
                 foundDocuments.append({
                     "recordId": rec["id"],

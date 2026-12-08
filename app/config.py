@@ -5,6 +5,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+
 def _require(name: str) -> str:
     value = os.getenv(name)
     if not value:
@@ -31,11 +32,9 @@ class Settings:
 
     # Record types that can carry certificates
     # HAVE TO EXPAND THIS FILTER TO INCLUDE ALL APPROPRIATE APP TYPES, Currently only has Acc. Str. and Residential for testing.
-    record_types: tuple = (
-        "Building/Accessory Structure/NA/NA",
-        "Building/Residential/NA/NA",
-        "Building/Commercial/NA/NA"
-    )
+    record_types = [
+        "Commercial"
+    ]
 
 
 settings = Settings(
